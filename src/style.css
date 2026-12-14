@@ -78,3 +78,6 @@
 }
 .dfa { position: relative }
 .dfa-notice { position: absolute; z-index: 1; bottom: 60px; left: 50%; transform: translateX(-50%); background: var(--dsw-alias-bg-overlay); border: 1px solid var(--line); padding: 8px 12px; border-radius: 8px; max-width: 90%; overflow-wrap: anywhere; pointer-events: none }
+.dfa-html { height: 100%; display: flex; flex-direction: column }
+.dfa-html iframe { flex: 1; min-height: 0 }
+.dfa-save { display: flex; align-items: center; justify-content: flex-end; color: var(--muted); font-size: 12px; padding: 4px 16px; border-bottom: 1px solid var(--line) }

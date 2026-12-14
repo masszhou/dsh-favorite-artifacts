@@ -29,7 +29,7 @@ export function routes(library) {
 export function tool(library) {
   return {
     name: 'favorite_artifact', deferLoading: true,
-    description: 'On explicit request only, save or search file snapshots from this session. Update replaces a snapshot; remove deletes it, never the source. Search returns at most 30 matches.',
+    description: 'On explicit request only, save or search file snapshots from this session (30 matches max). Update refreshes a live snapshot, preserving saved progress in a historical copy. Remove deletes one snapshot and its progress, never the source.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['action'],
       properties: {

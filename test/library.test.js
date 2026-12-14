@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
 import { openLibrary } from '../library.js'
 import { routes, tool } from '../index.js'
 
-function setup(t, persist = false) {
+function setup(t, persist = false, init) {
   const files = new Map()
   const backend = {
     async scopeOf(sessionId) { return { workspaceRoot: '/' + sessionId, sessionId } },
@@ -27,6 +28,7 @@ function setup(t, persist = false) {
       rmSync(folder, { recursive: true })
     })
   }
+  init?.(filename)
   let db = openLibrary(filename, backend)
   const signal = new AbortController().signal
   const run = (action, args) => db.run({ action, ...args }, signal)
@@ -103,4 +105,153 @@ test('download preserves binary bytes, invalid calls and stale writes fail close
   assert.equal(response.headers.get('cache-control'), 'no-store')
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), files.get(path))
   assert.equal((await api({ action: 'remove', id: ref.id })).status, 409)
+})
+
+const empty = { version: 0, state: null }
+const note = { fields: [[0, 'private field'], [1, false], [3, [0, 2]]], storage: [['key', 'private note']] }
+const conflict = { message: 'changed', status: 409 }
+
+test('progress uses independent CAS, survives restart and never leaks through tool, search or raw download', async t => {
+  const { files, api, run, agent, restart } = setup(t, true)
+  const path = '/a/note.HTM'
+  const html = '<title>First</title><textarea></textarea>'
+  files.set(path, html)
+  const ref = await run('save', { sessionId: 'a', path })
+  assert.deepEqual(await (await api({ action: 'progress', ...ref })).json(), empty)
+  const save = { action: 'autosave', ...ref, version: 0, state: note }
+  assert.deepEqual(await (await api(save)).json(), { version: 1 })
+  assert.equal((await api(save)).status, 409)
+  restart()
+  assert.deepEqual(await run('progress', ref), { version: 1, state: note })
+  assert.deepEqual({ ...await run('status', { path }) }, ref)
+  assert.equal(Buffer.from(await run('download', ref)).toString(), html)
+  assert.deepEqual(await run('search', { query: 'private' }), [])
+  assert.doesNotMatch(JSON.stringify(await agent('a', { action: 'search' })), /private|storage|fields|state/)
+  await assert.rejects(agent('a', { action: 'progress', ...ref }), /invalid/)
+  await assert.rejects(agent('a', { ...save, version: 1, state: null }), /invalid/)
+  assert.deepEqual(await run('update', ref), { ...ref, unchanged: true })
+  assert.deepEqual(await run('progress', ref), { version: 1, state: note })
+  assert.equal((await run('search')).length, 1)
+})
+
+test('tool update archives filled HTML, keeping an independent editable copy outside the source star', async t => {
+  const { files, agent, run } = setup(t)
+  const path = '/a/form.html'
+  const first = '<title>Checklist</title><input>'
+  files.set(path, first)
+  const ref = await run('save', { sessionId: 'a', path })
+  await run('autosave', { ...ref, version: 0, state: note })
+  files.set(path, '<title>Updated</title>')
+  const next = await agent('a', { action: 'update', ...ref })
+  assert.equal(next.archived, true)
+  assert.equal(next.id, ref.id)
+  assert.notEqual(next.revision, ref.revision)
+  await assert.rejects(run('progress', ref), conflict)
+  await assert.rejects(run('autosave', { ...ref, version: 1, state: null }), conflict)
+  assert.deepEqual(await run('progress', next), empty)
+  const all = await run('search')
+  assert.equal(all.length, 2)
+  const old = all.find(row => row.historical)
+  assert.notEqual(old.id, next.id)
+  assert.equal(old.path, path)
+  assert.match(old.name, /^form - \d{4}-\d\d-\d\d .*\.html$/)
+  assert.match(old.title, /^Checklist - \d{4}-/)
+  assert.equal(Buffer.from(await run('download', old)).toString(), first)
+  const saved = await run('progress', old)
+  assert.deepEqual(saved.state, note)
+  const state = { fields: [], storage: [['a', 'edited']] }
+  await run('autosave', { ...old, version: saved.version, state })
+  await assert.rejects(run('update', old), /invalid/)
+  assert.deepEqual(await run('progress', next), empty)
+  await run('remove', next)
+  assert.equal(await run('status', { path }), null)
+  assert.deepEqual((await run('progress', old)).state, state)
+  const fresh = await run('save', { sessionId: 'a', path })
+  await run('remove', old)
+  assert.deepEqual({ ...await run('status', { path }) }, fresh)
+  assert.equal((await run('search')).length, 1)
+})
+
+test('autosave validates HTML, state types, versions and UTF-8 encoded size before committing', async t => {
+  const { run, files, api } = setup(t)
+  for (const [path, content] of [['/a/a.md', '# text'], ['/a/b.html', Buffer.of(0)]]) {
+    files.set(path, content)
+    const ref = await run('save', { sessionId: 'a', path })
+    await assert.rejects(run('progress', ref), /invalid/)
+    await assert.rejects(run('autosave', { ...ref, state: note, version: 0 }), /invalid/)
+  }
+  const path = '/a/a.html'
+  files.set(path, '<input>')
+  const ref = await run('save', { sessionId: 'a', path })
+  for (const state of [undefined, {}, { fields: {}, storage: [] }, { ...note, other: 1 },
+    { ...note, fields: [[-1, true]] }, { ...note, fields: [[0, [0, -1]]] }, { ...note, fields: [[1, 0]] },
+    { ...note, fields: [[0, false], [0, true]] }, { ...note, storage: [[1, '']] }, { ...note, storage: [['x', {}]] }]) {
+    await assert.rejects(run('autosave', { ...ref, state, version: 0 }), /invalid/)
+  }
+  for (const version of [null, -1, 1.1, '1']) await assert.rejects(run('autosave', { ...ref, state: note, version }), /invalid/)
+  const state = { fields: [[0, '大'.repeat(180000)]], storage: [] }
+  const response = await api({ action: 'autosave', ...ref, version: 0, state })
+  assert.equal(response.status, 413)
+  assert.deepEqual(await response.json(), { error: 'progressLimit' })
+  assert.deepEqual(await run('progress', ref), empty)
+})
+
+test('cleared progress prevents stale resurrection and creates no copy on refresh', async t => {
+  const { run, files } = setup(t)
+  const path = '/a/form.html'
+  files.set(path, '<input>')
+  let ref = await run('save', { sessionId: 'a', path })
+  for (const state of [null, { fields: [], storage: [] }]) {
+    await run('autosave', { ...ref, state: note, version: 0 })
+    await run('autosave', { ...ref, state, version: 1 })
+    assert.deepEqual(await run('progress', ref), { version: 2, state: null })
+    await assert.rejects(run('autosave', { ...ref, state: note, version: 0 }), conflict)
+    files.set(path, files.get(path) + '<br>')
+    ref = await run('update', ref)
+    assert.equal((await run('search')).length, 1)
+    assert.deepEqual(await run('progress', ref), empty)
+  }
+})
+
+test('in-flight refresh preserves a racing save and rejects competing refreshes', async t => {
+  const { run, files } = setup(t)
+  const path = '/a/form.html'
+  files.set(path, 'old')
+  const ref = await run('save', { sessionId: 'a', path })
+  files.set(path, 'new')
+  const results = await Promise.allSettled([
+    run('update', ref), run('update', ref), run('autosave', { ...ref, version: 0, state: note }),
+  ])
+  assert.equal(results[0].value.archived, true)
+  assert.equal(results[1].reason.status, 409)
+  assert.equal(results[2].value.version, 1)
+  const rows = await run('search')
+  assert.equal(rows.length, 2)
+  assert.deepEqual((await run('progress', rows.find(r => r.historical))).state, note)
+})
+
+test('v0.1 database opens intact; failed replacement rolls back history and progress transfer', async t => {
+  const path = '/a/old.html'
+  const ref = { id: 'legacy', revision: 'r1' }
+  const { run, files } = setup(t, true, filename => {
+    const db = new DatabaseSync(filename)
+    db.exec(`CREATE TABLE favorites (
+      id TEXT PRIMARY KEY, revision TEXT NOT NULL, session TEXT NOT NULL,
+      path TEXT UNIQUE NOT NULL, workspace TEXT NOT NULL, name TEXT NOT NULL,
+      ext TEXT NOT NULL, title TEXT NOT NULL, size INTEGER NOT NULL,
+      created INTEGER NOT NULL, updated INTEGER NOT NULL, textFile INTEGER NOT NULL,
+      body TEXT, data BLOB NOT NULL
+    );
+    INSERT INTO favorites VALUES('legacy','r1','a','/a/old.html','/a','old.html','html','',3,1,1,1,'old',X'6F6C64');
+    CREATE TRIGGER fail_replace BEFORE UPDATE ON favorites BEGIN SELECT RAISE(ABORT,'forced failure'); END;`)
+    db.close()
+  })
+  assert.deepEqual({ ...await run('status', { path }) }, ref)
+  assert.deepEqual(await run('progress', ref), empty)
+  await run('autosave', { ...ref, version: 0, state: note })
+  files.set(path, 'new')
+  await assert.rejects(run('update', ref), /forced failure/)
+  assert.deepEqual(await run('progress', ref), { version: 1, state: note })
+  assert.equal(Buffer.from(await run('download', ref)).toString(), 'old')
+  assert.equal((await run('search')).length, 1)
 })

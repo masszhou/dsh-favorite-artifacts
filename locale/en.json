@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Favorite artifacts",
-    "description": "Star a file in its preview to save a snapshot on the DSH host. Search across workspaces, preview Markdown and HTML, and download one file or filtered results as ZIP. Linked assets are not copied."
+    "description": "Star files, search across workspaces and export. HTML entries autosave your input and keep filled copies on update. Single and ZIP exports include saved input."
   },
   "ui": {
     "title": "Favorite artifacts",
@@ -10,9 +10,8 @@
     "saved": "Snapshot saved",
     "removed": "Favorite removed",
     "updated": "Snapshot updated",
-    "update": "Update snapshot",
-    "confirmRemove": "Delete this snapshot from favorites? The source file stays unchanged.",
-    "confirmUpdate": "Replace this snapshot with the current source file? This cannot be undone.",
+    "update": "Update",
+    "confirmRemove": "Remove this favorite and its saved input? The original and other copies will not change.",
     "search": "Search titles, paths and text",
     "extension": "Extension",
     "all": "All extensions",
@@ -34,7 +33,7 @@
     "back": "File list",
     "source": "Source",
     "preview": "Preview",
-    "export": "Download",
+    "export": "Export",
     "zip": "Export results as ZIP",
     "running": "Preparing ZIP…",
     "zipLimit": "Export up to 128 MiB at a time. Narrow your filters and retry.",
@@ -52,6 +51,16 @@
     "storageError": "Could not access snapshot storage.",
     "denied": "Only the DSH owner can access favorites.",
     "failed": "Preview unavailable. Try the source view or download the file.",
-    "singleFile": "External assets excluded"
+    "singleFile": "External assets excluded",
+    "autosave": "Changes save automatically",
+    "saving": "Saving…",
+    "synced": "Saved",
+    "unsaved": "Not saved",
+    "history": "Saved copy",
+    "archived": "Updated and kept a filled copy",
+    "unchanged": "Already up to date",
+    "progressLimit": "Saved input exceeds 512 KiB. Reduce it and retry.",
+    "bridgeError": "Autosave unavailable. Stop editing until it reconnects.",
+    "confirmDiscard": "Another page changed this document. Discard local edits and reload? To keep your draft, cancel and export first."
   }
 }

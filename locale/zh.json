@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "产物收藏",
-    "description": "点击文件预览栏的星标，在 DSH 主机保存快照。跨工作区搜索，预览 Markdown 和 HTML，下载单个文件或将筛选结果导出为 ZIP。不复制外部依赖。"
+    "description": "在预览栏收藏文件，跨工作区搜索和导出。HTML 自动保存填写内容，更新时保留已填写的旧版。单份和 ZIP 导出均包含填写内容。"
   },
   "ui": {
     "title": "产物收藏",
@@ -10,9 +10,8 @@
     "saved": "已收藏快照",
     "removed": "已取消收藏",
     "updated": "快照已更新",
-    "update": "更新快照",
-    "confirmRemove": "删除这份收藏快照？原文件不会改变。",
-    "confirmUpdate": "用原文件的当前版本覆盖快照？此操作无法撤销。",
+    "update": "更新",
+    "confirmRemove": "删除这份收藏及其填写内容？不影响原文件和其他副本。",
     "search": "搜索标题、路径和正文",
     "extension": "后缀",
     "all": "全部后缀",
@@ -34,7 +33,7 @@
     "back": "文件列表",
     "source": "源码",
     "preview": "预览",
-    "export": "下载",
+    "export": "导出",
     "zip": "导出结果为 ZIP",
     "running": "正在打包…",
     "zipLimit": "一次最多导出 128 MiB。请缩小筛选范围后重试。",
@@ -52,6 +51,16 @@
     "storageError": "无法访问快照存储。",
     "denied": "仅 DSH 所有者可访问收藏库。",
     "failed": "无法预览，请切换至源码或下载文件。",
-    "singleFile": "不含外部资源"
+    "singleFile": "不含外部资源",
+    "autosave": "填写后自动保存",
+    "saving": "保存中…",
+    "synced": "已保存",
+    "unsaved": "未保存",
+    "history": "历史副本",
+    "archived": "已更新，旧版已保留为副本",
+    "unchanged": "已是最新版本",
+    "progressLimit": "填写内容超过 512 KiB，请精简后重试。",
+    "bridgeError": "未连接自动保存，请勿继续填写。",
+    "confirmDiscard": "其他页面已更改此文档。要放弃本页未保存的填写内容并重新加载吗？如需保留，请取消并先导出。"
   }
 }

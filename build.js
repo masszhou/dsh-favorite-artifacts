@@ -8,6 +8,6 @@ await build({
   footer: { js: 'return module.exports; } });' },
   minify: true, outfile: 'client.js',
 })
-const notices = await Promise.all(['marked', 'fflate'].map(async name =>
+const notices = await Promise.all(['marked', 'fflate', 'parse5', 'entities'].map(async name =>
   `## ${name}\n\n${await readFile(`node_modules/${name}/LICENSE`, 'utf8')}`))
 await writeFile('THIRD_PARTY.md', notices.join('\n'))

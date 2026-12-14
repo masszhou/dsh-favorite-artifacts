@@ -21,6 +21,7 @@ export async function archive(items, read) {
   if (items.length > 65535 || items.reduce((sum, f) => sum + f.size, 0) > 128 * 1024 * 1024) throw Error('zipLimit')
   const files = Object.create(null)
   const used = new Set()
+  let total = 0
   for (const item of items) {
     let name = safeName(item.name)
     const dot = name.lastIndexOf('.')
@@ -29,6 +30,8 @@ export async function archive(items, read) {
     while (used.has(name.toLowerCase())) name = `${base} (${++i})${ext}`
     used.add(name.toLowerCase())
     files[name] = await read(item)
+    total += files[name].byteLength
+    if (total > 128 * 1024 * 1024) throw Error('zipLimit')
   }
   return zipSync(files, { level: 0 })
 }

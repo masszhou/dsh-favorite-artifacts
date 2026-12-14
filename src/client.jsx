@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { archive, documentSource, filterItems, kind, safeName } from './files.js'
 import en from '../locale/en.json'
 import zh from '../locale/zh.json'
 import css from './style.css'
+import { exportHtml, htmlPreview } from './html.js'
+import { progressStore } from './progress.js'
 
 const ID = 'dsh-favorite-artifacts'
 const changes = new EventTarget()
@@ -14,12 +16,28 @@ const errorKey = e => Object.hasOwn(en.ui, e.message) ? e.message : 'network'
 
 async function call(action, args = {}, signal) {
   const res = await fetch('api/favorite-artifacts', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', keepalive: action === 'autosave' && JSON.stringify(args).length < 15000, headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, ...args }), signal,
   })
   if (res.status === 403) throw Error('denied')
   if (!res.ok) throw Error((await res.json()).error)
   return action === 'download' ? new Uint8Array(await res.arrayBuffer()) : res.json()
+}
+
+const progress = progressStore(call)
+
+async function exportBytes(item, original) {
+  const ref = refOf(item)
+  const data = original || await call('download', ref)
+  if (kind(item) !== 'html') return data
+  try { await progress.settle(ref) } catch (e) {
+    // An explicit export can rescue the user's local draft after a CAS conflict.
+    const draft = await progress.load(ref)
+    if (!draft.dirty) throw e
+    return exportHtml(data, draft.state)
+  }
+  const { state } = await call('progress', ref)
+  return exportHtml(data, state)
 }
 
 function useVersion() {
@@ -75,7 +93,7 @@ function Star({ absolutePath: path, sessionId, t }) {
     setBusy(true)
     try {
       if (item === undefined) { show(''); setItem(await call('status', { path })); return }
-      if (item) await call('remove', refOf(item))
+      if (item) { await progress.settle(item); await call('remove', refOf(item)) }
       setItem(item ? null : await call('save', { sessionId, path }))
       show(item ? 'removed' : 'saved')
       notify()
@@ -97,8 +115,60 @@ function download(bytes, name) {
   setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
 
+function HtmlReader({ text, scripts, record, t, reload }) {
+  const frame = useRef(null)
+  const [ready, setReady] = useState(false)
+  const [status, setStatus] = useState(record.dirty ? 'saving' : record.state ? 'synced' : 'autosave')
+  const [channel] = useState(() => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join(''))
+  // Rebuilding srcDoc on every save would reset the cursor and the document's JS.
+  const [doc] = useState(() => htmlPreview(text, record.state, channel, scripts))
+  useLayoutEffect(() => {
+    let seq = 0
+    const waiting = new Map()
+    const detach = progress.attach(record.ref, () => new Promise((resolve, reject) => {
+      const flush = ++seq
+      const timer = setTimeout(() => { waiting.delete(flush); reject(Error('bridgeError')) }, 2000)
+      waiting.set(flush, () => { clearTimeout(timer); resolve() })
+      frame.current.contentWindow.postMessage({ channel, flush }, '*')
+    }))
+    function receive(event) {
+      if (event.source !== frame.current?.contentWindow || event.data?.channel !== channel) return
+      if (event.data.flushed) {
+        waiting.get(event.data.flushed)?.()
+        waiting.delete(event.data.flushed)
+      } else if (event.data.ready) setReady(true)
+      else if (Array.isArray(event.data.state?.fields) && Array.isArray(event.data.state?.storage)) {
+        progress.edit(record, event.data.state)
+      }
+    }
+    record.notify = setStatus
+    window.addEventListener('message', receive)
+    if (record.dirty) progress.flush(record).catch(() => {})
+    const timer = setTimeout(() => setReady(v => v || 'timeout'), 5000)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('message', receive)
+      detach()
+      record.notify = null
+      progress.flush(record).catch(() => {})
+    }
+  }, [channel, record])
+  return <div className="dfa-html">
+    <div className="dfa-save" role="status">
+      {ready === 'timeout' ? <span className="dfa-error">{t('bridgeError')}</span>
+        : status === 'failed' ? <span className="dfa-error">{t('unsaved')} · {t(errorKey(record.error))}
+          {record.error?.message === 'changed'
+            ? <button onClick={() => { if (window.confirm(t('confirmDiscard'))) { progress.discard(record); reload() } }}>{t('reload')}</button>
+            : <button onClick={() => progress.flush(record).catch(() => {})}>{t('retry')}</button>}</span>
+        : !ready ? t('loading') : t(status)}
+    </div>
+    <iframe ref={frame} title={t('preview')} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={doc}/>
+  </div>
+}
+
 function Preview({ item, t, back, onChange }) {
   const [attempt, retry] = useState(0)
+  const [locked, lock] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [theme, setTheme] = useState(0)
   useEffect(() => {
@@ -107,6 +177,7 @@ function Preview({ item, t, back, onChange }) {
     return () => changes.removeEventListener('theme', refresh)
   }, [])
   const [data, setData] = useState(null)
+  const [record, setRecord] = useState(null)
   const [error, fail] = useState('')
   const [source, setSource] = useState(false)
   const [scripts, setScripts] = useState(false)
@@ -119,20 +190,24 @@ function Preview({ item, t, back, onChange }) {
     if (type === 'binary') return
     setLoadError('')
     let url
-    call('download', refOf(item), ctrl.signal).then(bytes => {
+    Promise.all([
+      call('download', refOf(item), ctrl.signal),
+      type === 'html' ? progress.load(refOf(item), ctrl.signal) : null,
+    ]).then(([bytes, saved]) => {
       if (ctrl.signal.aborted) return
       if (type === 'image' || type === 'pdf') {
         const mime = type === 'pdf' ? 'application/pdf' : `image/${item.ext === 'svg' ? 'svg+xml' : item.ext.replace(/^jpg$/, 'jpeg')}`
         url = URL.createObjectURL(new Blob([bytes], { type: mime }))
         setUrl(url)
       }
+      setRecord(saved)
       setData(bytes)
     }).catch(e => { if (!ctrl.signal.aborted) setLoadError(errorKey(e)) })
     return () => { ctrl.abort(); if (url) URL.revokeObjectURL(url) }
   }, [item.revision, attempt])
   const text = useMemo(() => item.textFile && data ? new TextDecoder().decode(data) : '', [data])
   const doc = useMemo(() => {
-    if (!data || source || !['html', 'markdown'].includes(type)) return null
+    if (!data || source || type !== 'markdown') return null
     const styles = getComputedStyle(root.current)
     const token = key => styles.getPropertyValue('--dsw-alias-' + key)
     try {
@@ -144,30 +219,33 @@ function Preview({ item, t, back, onChange }) {
   }, [data, scripts, source, type, theme])
   async function saveFile() {
     setBusy(true); fail('')
-    try { download(data || await call('download', refOf(item)), item.name) }
+    try { download(await exportBytes(item, data), item.name) }
     catch (e) { fail(errorKey(e)) } finally { setBusy(false) }
   }
   async function change(action) {
-    if (!window.confirm(t(action === 'remove' ? 'confirmRemove' : 'confirmUpdate'))) return
-    setBusy(true); fail('')
+    if (action === 'remove' && !window.confirm(t('confirmRemove'))) return
+    setBusy(true); fail(''); lock(true)
     try {
-      await call(action, refOf(item))
-      onChange(action, item)
-    } catch (e) { fail(errorKey(e)) } finally { setBusy(false) }
+      if (action === 'update') await progress.settle(item)
+      else if (record) await progress.flush(record)
+      const result = await call(action, refOf(item))
+      if (result.unchanged) lock(false)
+      onChange(action, item, result)
+    } catch (e) { lock(false); fail(errorKey(e)) } finally { setBusy(false) }
   }
   return <section className="dfa-reader" ref={root}>
-    <header>
+    <header inert={locked}>
       <div className="dfa-actions">
         <button className="dfa-back" onClick={back}><Icon name="back"/>{t('back')}</button>
         <strong title={item.path}>{item.name}</strong>
-        <button disabled={busy} onClick={() => change('update')}><Icon name="reload"/>{t('update')}</button>
+        {!item.historical && <button disabled={busy || (!data && type !== 'binary')} onClick={() => change('update')}><Icon name="reload"/>{t('update')}</button>}
         <button disabled={busy || (!data && type !== 'binary')} onClick={saveFile}><Icon name="down"/>{t('export')}</button>
         <button className="dfa-gold" aria-label={t('remove')} title={t('remove')} disabled={busy} onClick={() => change('remove')}><Icon filled/></button>
       </div>
       <div className="dfa-path" title={item.path}>{item.path}</div>
       <div className="dfa-actions dfa-meta">
-        <span>{t('snapshot')} · {when(item.updated)} · {size(item.size)}{['markdown','html'].includes(type) && !source && ' · ' + t('singleFile')}</span>
-        {type === 'html' && !source && <button aria-pressed={scripts} onClick={() => { if (scripts || window.confirm(t('trust'))) setScripts(!scripts) }}>{t(scripts ? 'stop' : 'scripts')}</button>}
+        <span>{t(item.historical ? 'history' : 'snapshot')} · {when(item.updated)} · {size(item.size)}{['markdown','html'].includes(type) && !source && ' · ' + t('singleFile')}</span>
+        {type === 'html' && !source && /<script\b|\son[a-z]+\s*=/i.test(text) && <button aria-pressed={scripts} onClick={() => { if (scripts || window.confirm(t('trust'))) setScripts(!scripts) }}>{t(scripts ? 'stop' : 'scripts')}</button>}
         {item.textFile && ['markdown','html','image'].includes(type) && <div className="dfa-switch">
           <button aria-pressed={!source} onClick={() => setSource(false)}>{t('preview')}</button>
           <button aria-pressed={source} onClick={() => { setSource(true); setScripts(false) }}>{t('source')}</button>
@@ -175,14 +253,16 @@ function Preview({ item, t, back, onChange }) {
       </div>
       {error && <div className="dfa-error" role="alert">{t(error)}</div>}
     </header>
-    <div className="dfa-content">
+    <div className="dfa-content" inert={locked}>
       {type === 'binary' ? <p>{t('binary')}</p>
         : loadError ? <p role="alert">{t(loadError)} <button onClick={() => { retry(n => n+1); notify() }}>{t('retry')}</button></p>
         : !data ? <p>{t('loading')}</p>
         : source || type === 'text' ? <pre>{text}</pre>
         : type === 'image' ? <img src={url} alt={item.name} onError={() => fail('failed')}/>
         : type === 'pdf' ? <iframe title={item.name} src={url}/>
-        : doc ? <iframe title={item.name} key={String(scripts)} sandbox={scripts ? 'allow-scripts' : ''} referrerPolicy="no-referrer" srcDoc={doc}/>
+        : type === 'html' && record ? <HtmlReader key={String(scripts)} text={text} scripts={scripts} record={record} t={t}
+          reload={() => { setData(null); retry(n => n + 1); notify() }}/>
+        : doc ? <iframe title={item.name} sandbox="" referrerPolicy="no-referrer" srcDoc={doc}/>
         : <p>{t('failed')}</p>}
     </div>
   </section>
@@ -229,10 +309,11 @@ function Library({ t }) {
   const selected = rows.find(row => row.id === id)
   const active = wide ? selected || rows[0] : reading && selected
   useEffect(() => { if (!selected) read(false) }, [selected])
-  function changed(action, item) {
+  function changed(action, item, result) {
     if (action === 'remove') read(false)
     else select(item.id)
-    show(`${t(action === 'remove' ? 'removed' : 'updated')} · ${item.name}`)
+    const message = action === 'remove' ? 'removed' : result.unchanged ? 'unchanged' : result.archived ? 'archived' : 'updated'
+    show(`${t(message)} · ${item.name}`)
     notify()
   }
   const extensions = [...new Set(items.map(i => i.ext).concat(ext === null ? [] : [ext]))].sort()
@@ -241,7 +322,7 @@ function Library({ t }) {
   async function exportZip() {
     setZipping(rows.length); fail('')
     try {
-      const bytes = await archive(rows, item => call('download', refOf(item)))
+      const bytes = await archive(rows, item => exportBytes(item))
       download(bytes, 'favorite-artifacts.zip')
     } catch (e) { fail(errorKey(e)) } finally { setZipping(0) }
   }
@@ -270,7 +351,7 @@ function Library({ t }) {
         <div className="dfa-rows" aria-busy={loading}>
           {rows.map(f => <button key={f.id} title={f.path} className="dfa-row" aria-current={f === active} onClick={() => { select(f.id); read(true) }}>
             <Icon name={kind(f)} size={18}/>
-            <span><b>{f.title || f.name}</b><span>{f.snippet || (f.title ? f.name : f.workspace.split(/[\\/]/).at(-1))}</span>
+            <span><b>{f.historical ? t('history') + ' · ' : ''}{f.title || f.name}</b><span>{f.snippet || (f.title ? f.name : f.workspace.split(/[\\/]/).at(-1))}</span>
               <small>{f.ext ? f.ext.toUpperCase() + ' · ' : ''}{when(sort === 'changedAt' ? f.updated : f.created)} · {size(f.size)}</small></span>
           </button>)}
           {!rows.length && !error && <div className="dfa-blank">
@@ -287,6 +368,21 @@ function Library({ t }) {
 
 export const inject = ['slots', 'locale']
 export function apply(ctx) {
+  ctx.effect(() => {
+    function leave(event) {
+      if (!progress.hasPending()) return
+      progress.drain()
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', leave)
+    window.addEventListener('pagehide', progress.drain)
+    return () => {
+      window.removeEventListener('beforeunload', leave)
+      window.removeEventListener('pagehide', progress.drain)
+      progress.drain()
+    }
+  })
   ctx.effect(() => ctx.locale.register(ID, { en: en.ui, zh: zh.ui }))
   ctx.on('theme/change', () => changes.dispatchEvent(new Event('theme')))
   const t = ctx.locale.bind(ID)
