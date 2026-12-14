@@ -1,0 +1,22 @@
+{
+  "name": "dsh-favorite-artifacts",
+  "version": "0.1.0",
+  "description": "Star file snapshots in DeepSeek Harness, then search, preview and export them across workspaces.",
+  "license": "MIT",
+  "repository": "github:masszhou/dsh-favorite-artifacts",
+  "type": "module",
+  "engines": { "node": ">=22.13", "dsh": "^0.2.3-alpha.2" },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": ["index.js", "library.js", "client.js", "icon.svg", "locale/*.json", "cordis.patch.yml", "THIRD_PARTY.md"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "immediately": true, "inject": ["@deepseek-ai/dsh-client-ui-layout"] }
+  },
+  "scripts": { "build": "node build.js", "test": "node --test" },
+  "devDependencies": { "esbuild": "0.28.2", "fflate": "0.8.4", "marked": "18.4.1" }
+}

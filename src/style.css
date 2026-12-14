@@ -1,0 +1,80 @@
+.dfa, .dfa-star {
+  --line: var(--dsw-alias-border-l1);
+  --muted: var(--dsw-alias-label-secondary);
+  --accent: var(--dsw-alias-brand-primary);
+  --tint: color-mix(in srgb, var(--accent) 9%, transparent);
+  --hover: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.dfa *, .dfa-star * { box-sizing: border-box }
+.dfa svg, .dfa-star svg { flex: none }
+.dfa button, .dfa-star button, .dfa select, .dfa input {
+  font: inherit; color: inherit; border: 0; background: transparent; margin: 0; min-width: 0;
+}
+.dfa button, .dfa-star button {
+  cursor: pointer; display: inline-flex; gap: 6px; justify-content: center; align-items: center;
+  border-radius: 6px; padding: 5px 8px; line-height: 18px; white-space: nowrap;
+}
+.dfa button:hover:not(:disabled), .dfa-star button:hover { background-color: var(--hover) }
+.dfa button:disabled, .dfa-star button:disabled { opacity: .48; cursor: default }
+.dfa :focus-visible, .dfa-star :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.dfa-star { position: relative; display: inline-flex; color: var(--muted) }
+.dfa-star button { padding: 5px; width: 26px; height: 26px }
+.dfa-star button[aria-pressed=true], .dfa button.dfa-gold { color: var(--dsw-alias-state-warn-primary) }
+.dfa-star [role=status] {
+  position: absolute; z-index: 20; right: 0; top: calc(100% + 6px); width: max-content;
+  max-width: min(65vw,280px); padding: 6px 10px; white-space: normal; border: 1px solid var(--line);
+  background: var(--dsw-alias-bg-overlay); border-radius: 8px; color: var(--dsw-alias-label-primary);
+}
+.dfa { container: favorites / inline-size; height: 100%; width: 100%; flex: 1; min-height: 0; min-width: 0; background: var(--dsw-alias-bg-base) }
+.dfa-grid { height: 100%; display: grid; grid-template-columns: clamp(300px, 30%, 420px) minmax(0, 1fr); grid-template-rows: minmax(0,1fr) }
+.dfa-list, .dfa-reader { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
+.dfa-list { border-right: 1px solid var(--line) }
+.dfa header { border-bottom: 1px solid var(--line); padding: 12px 16px; display: flex; flex-direction: column; gap: 9px }
+.dfa-actions { display: flex; gap: 4px; align-items: center; flex-wrap: wrap }
+.dfa-actions strong { font-size: 14px; font-weight: 600; flex: 1 1 95px }
+.dfa-actions strong, .dfa-row span, .dfa-row b, .dfa-path, .dfa-row small { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.dfa-list strong small { margin-inline-start: 4px; font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 400 }
+.dfa-search, .dfa select { display: flex; align-items: center; gap: 7px; height: 32px; border: 1px solid var(--line); padding: 0 9px; border-radius: 7px; color: var(--muted) }
+.dfa-search:focus-within { border-color: var(--accent) }
+.dfa-search input { width: 100%; color: var(--dsw-alias-label-primary); outline: none; padding: 0 }
+.dfa-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.dfa select { font-size: 12px; height: 29px; width: 100%; color: inherit; background: var(--dsw-alias-bg-base); cursor: pointer; text-overflow: ellipsis }
+.dfa-rows { flex: 1; overflow: auto; padding: 7px; scrollbar-width: thin }
+.dfa button.dfa-row { display: flex; align-items: flex-start; justify-content: flex-start; text-align: left; width: 100%; padding: 12px 10px; gap: 10px; margin-bottom: 2px; border-radius: 8px }
+.dfa-row svg { margin-top: 2px; color: var(--muted) }
+.dfa-row span span, .dfa-row small, .dfa-path, .dfa-meta { color: var(--muted); font-size: 12px; margin-top: 3px }
+.dfa-row b { font-weight: 550; font-size: 13px }
+.dfa-row small { font-size: 11px; font-variant-numeric: tabular-nums }
+.dfa button.dfa-row[aria-current=true] { background: var(--tint) }
+.dfa-row[aria-current=true] svg, .dfa-row[aria-current=true] b, .dfa-switch button[aria-pressed=true] { color: var(--accent) }
+.dfa-list footer { padding: 12px 16px; border-top: 1px solid var(--line) }
+.dfa-list footer button { width: 100%; border: 1px solid var(--line); padding: 7px }
+.dfa-blank, .dfa-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; color: var(--muted) }
+.dfa-blank { margin: 12vh auto 0; padding: 16px; max-width: 280px }
+.dfa-blank strong { color: var(--dsw-alias-label-primary) }
+.dfa-placeholder { color: var(--dsw-alias-border-l2) }
+.dfa-error { color: var(--dsw-alias-state-error-primary); font-size: 12px }
+.dfa-reader header { gap: 3px }
+.dfa-reader .dfa-actions button { font-size: 12px }
+.dfa-path { margin: 0; user-select: text }
+.dfa-meta span { margin-right: auto }
+.dfa-switch { display: flex; padding: 2px; border-radius: 7px; background: var(--hover) }
+.dfa-switch button { padding: 2px 8px }
+.dfa-switch button[aria-pressed=true] { background: var(--dsw-alias-bg-base) }
+.dfa button.dfa-back { display: none }
+.dfa-content { flex: 1; min-height: 0; overflow: auto; user-select: text }
+.dfa-content iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--dsw-alias-bg-base) }
+.dfa-content img { display: block; margin: auto; max-width: 100%; height: 100%; object-fit: contain }
+.dfa-content pre { padding: 20px; margin: 0; font: 13px/1.65 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere }
+.dfa-content p { padding: 32px; text-align: center; color: var(--muted) }
+@container favorites (max-width: 750px) {
+  .dfa-grid { grid-template-columns: minmax(0,1fr) }
+  .dfa[data-reading=true] .dfa-list, .dfa[data-reading=false] .dfa-reader, .dfa-placeholder { display: none }
+  .dfa button.dfa-back { display: inline-flex }
+  .dfa header { padding: 10px }
+}
+.dfa { position: relative }
+.dfa-notice { position: absolute; z-index: 1; bottom: 60px; left: 50%; transform: translateX(-50%); background: var(--dsw-alias-bg-overlay); border: 1px solid var(--line); padding: 8px 12px; border-radius: 8px; max-width: 90%; overflow-wrap: anywhere; pointer-events: none }
