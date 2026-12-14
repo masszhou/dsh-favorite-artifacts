@@ -5,6 +5,7 @@ import zh from '../locale/zh.json'
 import css from './style.css'
 import { exportHtml, htmlPreview } from './html.js'
 import { progressStore } from './progress.js'
+import { StorageSettings } from './storage.jsx'
 
 const ID = 'dsh-favorite-artifacts'
 const changes = new EventTarget()
@@ -387,6 +388,8 @@ export function apply(ctx) {
   ctx.on('theme/change', () => changes.dispatchEvent(new Event('theme')))
   const t = ctx.locale.bind(ID)
   const seat = (name, options, component) => ctx.slots.inject(name, () => ctx.slots.register({ name, locale: ID, ...options }, component))
+  seat('plugins.bundle.config', { key: ID }, ({ view, t }) => view === 'page' &&
+    <StorageSettings t={t} call={call} pending={progress.hasPending} notify={notify} errorKey={errorKey}/>)
   seat('main', { key: ID }, Library)
   seat('sidebar.panellist', { id: ID, order: 30, label: () => t('title') }, ({ size, active }) => <Icon size={size} filled={active}/>)
   seat('sidebar.right.tab.document.actions', { id: ID, order: -10 }, props => <Star key={props.absolutePath} {...props}/>)

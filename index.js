@@ -1,7 +1,7 @@
-import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { Fault, openLibrary } from './library.js'
+import { Fault } from './library.js'
+import { storageService } from './storage.js'
 
 export const inject = ['connection', 'workspaceFiles', 'tools']
 
@@ -48,12 +48,21 @@ export function tool(library) {
   }
 }
 
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
   const home = process.env.DSH_HOME || join(homedir(), '.dsh')
   const profile = encodeURIComponent(process.env.DSH_PROFILE || 'default')
-  const directory = join(home, 'favorite-artifacts')
-  mkdirSync(directory, { recursive: true, mode: 0o700 })
-  const library = openLibrary(join(directory, `${profile}.sqlite`), ctx.workspaceFiles)
+  const editor = ctx.get('configEditor')
+  const entry = ctx.fiber.entry
+  const library = storageService({
+    directory: config.storageDirectory,
+    defaultDirectory: join(home, 'favorite-artifacts'),
+    filename: `${profile}.sqlite`,
+    files: ctx.workspaceFiles,
+    persist: editor && entry ? target => editor.edit(entry, current => {
+      if (current.storageDirectory !== config.storageDirectory) throw new Error('Storage location changed')
+      return { ...current, storageDirectory: target }
+    }) : null,
+  })
   ctx.effect(() => () => library.close())
   ctx.connection.fetch.register(routes(library))
   ctx.tools.register(tool(library))

@@ -27,8 +27,14 @@ The UI follows DSH's language and theme settings. English and Simplified Chinese
 - Markdown (including tables), HTML, UTF-8 text, common images and browser-supported PDFs have previews. Other files can be saved and downloaded. Text indexing and text-based previews cover UTF-8 files up to 2 MiB without NUL bytes. Search scans the saved source text, including markup, rather than crawling linked documents.
 - Save single files up to 32 MiB, subject to the host's lower file limit. ZIP exports are built locally in the browser, up to 128 MiB of input per export.
 - HTML and Markdown are displayed in sandboxed frames. Only the file itself is captured. Linked stylesheets, scripts, fonts and images are not bundled. Prefer self-contained documents. HTML inline scripts are off by default. Only enable them for trusted files: scripts can navigate the preview frame. Downloaded HTML is not sandboxed by the plugin when opened outside DSH.
-- Data is stored as plaintext in a private directory on the DSH host, outside this repository: `$DSH_HOME/favorite-artifacts/<profile>.sqlite`. The fallback home is `~/.dsh`; a host process without `DSH_PROFILE` uses `default.sqlite`. Instances with the same home and database name share a library. Protect this directory and its backups as you would the original files. Disabling the plugin does not erase it.
+- By default, data is stored as plaintext in a private directory on the DSH host: `$DSH_HOME/favorite-artifacts/<profile>.sqlite`. The fallback home is `~/.dsh`; a host process without `DSH_PROFILE` uses `default.sqlite`. Instances with the same home and database name share a library. Protect this directory and its backups as you would the original files. Disabling the plugin does not erase it.
 - The Web API uses DSH's owner-only Connection routes. The optional agent interaction is via `favorite_artifact` (save, search, update, remove); it is instructed to operate only on explicit request and limited to the calling session. Search returns at most 30 matches to the agent. Browser downloads stay in the UI.
+
+## Change storage location
+
+Open **Plugins > Favorite artifacts**. The settings section shows the full SQLite path on the DSH host, not the browser computer. Enter an absolute **directory** path, choose **Save location** and confirm. Use a private, persistent directory outside a repository. In a container, use a mounted path visible to DSH.
+
+The owner-only action copies the current database, including every saved input and historical copy, verifies SQLite integrity, and switches the profile using the DSH config editor. Changes are blocked during migration. The old database remains as an independent backup; it no longer tracks edits. The destination must support hard links and must not contain a database or SQLite sidecar of the same name. The plugin never merges or overwrites libraries. If configuration fails after copying, check the displayed location; both copies can remain. If a custom mount disappears, restore it instead of creating an empty library. Stop other DSH processes sharing the same file before moving it.
 
 ## Installation
 
@@ -46,6 +52,6 @@ npm test
 npm run build
 ```
 
-Edit `src/client.jsx`, `src/html.js`, `src/progress.js`, `src/files.js`, `src/style.css` and `locale/` for the Web interface. Commit the regenerated `client.js` and `THIRD_PARTY.md`. `index.js` registers the host route and tool; `library.js` owns the shared SQLite operations. Recompose the installed plugin and refresh the DSH page after rebuilding.
+Edit `src/client.jsx`, `src/html.js`, `src/progress.js`, `src/files.js`, `src/style.css` and `locale/` for the Web interface. Commit the regenerated `client.js` and `THIRD_PARTY.md`. `index.js` registers the host route and tool; `library.js` owns the shared SQLite operations; `storage.js` handles database location and migration. Recompose the installed plugin and refresh the DSH page after rebuilding.
 
 MIT. See `THIRD_PARTY.md` for the bundled client libraries.

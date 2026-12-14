@@ -61,6 +61,22 @@
     "unchanged": "已是最新版本",
     "progressLimit": "填写内容超过 512 KiB，请精简后重试。",
     "bridgeError": "未连接自动保存，请勿继续填写。",
-    "confirmDiscard": "其他页面已更改此文档。要放弃本页未保存的填写内容并重新加载吗？如需保留，请取消并先导出。"
+    "confirmDiscard": "其他页面已更改此文档。要放弃本页未保存的填写内容并重新加载吗？如需保留，请取消并先导出。",
+    "location": "当前收藏数据库",
+    "directory": "存储目录（DSH 主机绝对路径）",
+    "locationHint": "更改目录会复制所有收藏、历史副本和填写内容。旧库保留在原处，不再同步。请选择私有目录。",
+    "saveLocation": "保存位置",
+    "copying": "正在复制并校验…",
+    "locationSame": "这是当前目录，未复制数据。",
+    "locationSaved": "已切换到新位置，原数据库已保留。",
+    "confirmLocation": "将全部收藏和填写数据复制到以下目录，并切换到新位置？",
+    "storageBusy": "正在读写收藏或有未保存的填写内容，请稍后重试。",
+    "absoluteDirectory": "请输入 DSH 主机上的绝对目录路径。",
+    "locationChanged": "存储位置已变更或未能确认切换。请刷新以查看实际路径。",
+    "destinationExists": "目标位置已有同名数据库或相关文件。为避免覆盖，请选择其他目录。",
+    "noEditor": "当前 DSH 配置不可修改。",
+    "locationOffline": "当前数据库不可用。请检查目录或挂载后刷新。",
+    "copyFailed": "无法复制或校验收藏库。请检查路径、目录权限、磁盘空间和硬链接支持。",
+    "configFailed": "未能保存配置。原数据库已保留，目标目录可能已有副本。请刷新核对当前位置。"
   }
 }

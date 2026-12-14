@@ -61,6 +61,22 @@
     "unchanged": "Already up to date",
     "progressLimit": "Saved input exceeds 512 KiB. Reduce it and retry.",
     "bridgeError": "Autosave unavailable. Stop editing until it reconnects.",
-    "confirmDiscard": "Another page changed this document. Discard local edits and reload? To keep your draft, cancel and export first."
+    "confirmDiscard": "Another page changed this document. Discard local edits and reload? To keep your draft, cancel and export first.",
+    "location": "Current favorites database",
+    "directory": "Storage directory (absolute path on the DSH host)",
+    "locationHint": "Changing the directory copies all favorites, historical copies and saved input. The original stays in place and stops syncing. Choose a private folder.",
+    "saveLocation": "Save location",
+    "copying": "Copying and verifying…",
+    "locationSame": "This directory is already in use. No copy was made.",
+    "locationSaved": "Location updated. The original database was kept.",
+    "confirmLocation": "Copy all favorites and saved input to this directory and switch to it?",
+    "storageBusy": "Library busy or unsaved edits pending. Try again later.",
+    "absoluteDirectory": "Enter an absolute directory path on the DSH host.",
+    "locationChanged": "Location changed or could not be verified. Refresh to check the active path.",
+    "destinationExists": "A database or related file already exists there. Choose another directory to avoid overwriting it.",
+    "noEditor": "This DSH profile does not allow configuration changes.",
+    "locationOffline": "Database unavailable. Check the directory or mount and refresh.",
+    "copyFailed": "Could not copy or verify the library. Check the path, permissions, free space and hard link support.",
+    "configFailed": "Could not save settings. The original database was kept. The destination may contain a copy. Refresh to verify the active path."
   }
 }
