@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-favorite-artifacts
+      name: dsh-favorite-artifacts
+      config: {}
