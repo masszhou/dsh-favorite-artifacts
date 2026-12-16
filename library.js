@@ -215,6 +215,21 @@ export function openLibrary(filename, files) {
     const id = check(args.id, 64)
     const current = lookup.get(id, session, session)
     if (!current || current.revision !== args.revision) throw new Fault('changed', 409)
+    if (!session && action === 'origin') {
+      // Resolve only the saved coordinates, including sourcePath for a historical copy.
+      // A conversation can outlive its file. Neither operation needs to read its bytes.
+      if (typeof args.file !== 'boolean') throw new Fault('invalid')
+      const scope = await files.scopeOf(current.session, signal).catch(() => undefined)
+      signal.throwIfAborted()
+      if (!scope) throw new Fault('sessionUnavailable', 404)
+      if (args.file) {
+        const info = await files.stat(scope, current.path, signal).catch(() => undefined)
+        signal.throwIfAborted()
+        if (info?.absolutePath !== current.path) throw new Fault('fileUnavailable', 404)
+      }
+      if (lookup.get(id, null, null)?.revision !== current.revision) throw new Fault('changed', 409)
+      return { sessionId: current.session, path: current.path }
+    }
     if (action === 'progress' || action === 'autosave') {
       if (session !== null || !current.textFile || !/^html?$/.test(current.ext)) throw new Fault('invalid')
       return progress(args)
