@@ -24,7 +24,8 @@ The UI follows DSH's language and theme settings. English and Simplified Chinese
 
 ## Preview and storage
 
-- Markdown (including tables), HTML, UTF-8 text, common images and browser-supported PDFs have previews. Other files can be saved and downloaded. Text indexing and text-based previews cover UTF-8 files up to 2 MiB without NUL bytes. Search scans the saved source text, including markup, rather than crawling linked documents.
+- HTML previews, source view and saved input support UTF-8 `.html` and `.htm` snapshots without NUL bytes up to the 32 MiB snapshot limit. Starting with 0.3.1, the plugin automatically recognizes older large HTML snapshots when the library opens, even if the original file is gone.
+- Full-text search, Markdown previews (including tables) and plain text previews cover UTF-8 files up to 2 MiB without NUL bytes. Larger HTML files are searchable by title, file name, path and workspace. Common images and browser-supported PDFs also have previews. Other files can be saved and downloaded.
 - Save single files up to 32 MiB, subject to the host's lower file limit. ZIP exports are built locally in the browser, up to 128 MiB of input per export.
 - HTML and Markdown are displayed in sandboxed frames. Only the file itself is captured. Linked stylesheets, scripts, fonts and images are not bundled. Prefer self-contained documents. HTML inline scripts are off by default. Only enable them for trusted files: scripts can navigate the preview frame. Downloaded HTML is not sandboxed by the plugin when opened outside DSH.
 - By default, data is stored as plaintext in a private directory on the DSH host: `$DSH_HOME/favorite-artifacts/<profile>.sqlite`. The fallback home is `~/.dsh`; a host process without `DSH_PROFILE` uses `default.sqlite`. Instances with the same home and database name share a library. Protect this directory and its backups as you would the original files. Disabling the plugin does not erase it.
