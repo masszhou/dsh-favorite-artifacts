@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import { isUtf8 } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 
 const MAX_BYTES = 32 * 1024 * 1024
@@ -49,14 +50,33 @@ function encodeProgress(state) {
 function describe(path, data) {
   const name = path.split(/[\\/]/).at(-1)
   const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : ''
-  let text = null
-  if (data.length <= INDEX_BYTES && !data.includes(0)) {
-    try { text = new TextDecoder('utf-8', { fatal: true }).decode(data) } catch { /* Binary snapshot. */ }
+  // Large HTML previews use the original bytes. Only decode the header for metadata.
+  const html = /^html?$/.test(ext)
+  const indexable = data.length <= INDEX_BYTES
+  if ((!indexable && !html) || data.includes(0) || !isUtf8(data)) {
+    return { name, ext, title: '', textFile: false, text: null }
   }
-  const start = text?.slice(0, 16384) || ''
-  const title = (/^html?$/.test(ext) ? start.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]
+  const text = indexable ? new TextDecoder().decode(data) : null
+  const start = text?.slice(0, 16384) ?? new TextDecoder().decode(data.subarray(0, 16384))
+  const title = (html ? start.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]
     : /^(md|mdown|markdown)$/.test(ext) ? start.match(/^#\s+(.+)$/m)?.[1] : '')?.trim().slice(0, 160) || ''
-  return { name, ext, title, text }
+  return { name, ext, title, textFile: true, text }
+}
+
+// Older versions marked every file above the index limit as binary. Read one
+// blob at a time and leave the source, revision, timestamps and progress alone.
+function restoreHtmlPreviews(db) {
+  const candidates = db.prepare(`SELECT id, revision FROM favorites
+    WHERE textFile=0 AND ext IN ('htm','html') AND size>? AND size<=?`).all(INDEX_BYTES, MAX_BYTES)
+  const read = db.prepare('SELECT name, data FROM favorites WHERE id=? AND revision=?')
+  const repair = db.prepare(`UPDATE favorites SET textFile=1, title=CASE WHEN title='' THEN ? ELSE title END
+    WHERE id=? AND revision=? AND textFile=0`)
+  for (const { id, revision } of candidates) {
+    const row = read.get(id, revision)
+    if (!row) continue
+    const { textFile, title } = describe(row.name, row.data)
+    if (textFile) repair.run(title, id, revision)
+  }
 }
 
 export function openLibrary(filename, files) {
@@ -75,6 +95,7 @@ export function openLibrary(filename, files) {
       id TEXT PRIMARY KEY REFERENCES favorites(id) ON DELETE CASCADE,
       version INTEGER NOT NULL, state TEXT, sourcePath TEXT
     )`)
+  restoreHtmlPreviews(db)
   const lookup = db.prepare(`SELECT ${fields}, session FROM ${records} WHERE id = ? AND (? IS NULL OR session = ?)`)
   const byPath = db.prepare(`SELECT id, revision FROM ${records} WHERE path = ? AND sourcePath IS NULL`)
   const insert = db.prepare(`INSERT INTO favorites(id,revision,session,path,workspace,name,ext,title,size,created,updated,textFile,body,data)
@@ -150,12 +171,12 @@ export function openLibrary(filename, files) {
     const { absolutePath, data, bytes, eof } = file
     if (!eof || data.length > MAX_BYTES) throw new Fault('tooLarge', 413)
     if ((bytes != null && bytes !== data.length) || (previous && absolutePath !== previous.path)) throw new Fault('changed', 409)
-    const { name, ext, title, text } = describe(absolutePath, data)
+    const { name, ext, title, textFile, text } = describe(absolutePath, data)
     const now = Date.now()
     const id = previous?.id || randomUUID()
     const revision = randomUUID()
     const attrs = [scope.workspaceRoot, name, ext, title, data.length]
-    const payload = [now, Number(text !== null), text, data]
+    const payload = [now, Number(textFile), text, data]
     if (!previous) {
       const result = insert.run(id, revision, session, absolutePath, ...attrs, now, ...payload)
       if (!result.changes) throw new Fault('changed', 409)

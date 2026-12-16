@@ -247,7 +247,7 @@ function Preview({ item, t, back, onChange }) {
       <div className="dfa-actions dfa-meta">
         <span>{t(item.historical ? 'history' : 'snapshot')} · {when(item.updated)} · {size(item.size)}{['markdown','html'].includes(type) && !source && ' · ' + t('singleFile')}</span>
         {type === 'html' && !source && /<script\b|\son[a-z]+\s*=/i.test(text) && <button aria-pressed={scripts} onClick={() => { if (scripts || window.confirm(t('trust'))) setScripts(!scripts) }}>{t(scripts ? 'stop' : 'scripts')}</button>}
-        {item.textFile && ['markdown','html','image'].includes(type) && <div className="dfa-switch">
+        {!!item.textFile && ['markdown','html','image'].includes(type) && <div className="dfa-switch">
           <button aria-pressed={!source} onClick={() => setSource(false)}>{t('preview')}</button>
           <button aria-pressed={source} onClick={() => { setSource(true); setScripts(false) }}>{t('source')}</button>
         </div>}

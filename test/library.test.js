@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 import { openLibrary } from '../library.js'
 import { routes, tool } from '../index.js'
+import { kind } from '../src/files.js'
 
 function setup(t, persist = false, init) {
   const files = new Map()
@@ -110,6 +111,63 @@ test('download preserves binary bytes, invalid calls and stale writes fail close
 const empty = { version: 0, state: null }
 const note = { fields: [[0, 'private field'], [1, false], [3, [0, 2]]], storage: [['key', 'private note']] }
 const conflict = { message: 'changed', status: 409 }
+
+const largeHtml = Buffer.alloc(3.5 * 1024 * 1024, ' ')
+largeHtml.write('<title>集中验收</title><textarea>unindexed</textarea>')
+
+test('large HTML supports preview, title search and progress without indexing the body', async t => {
+  const { files, run } = setup(t)
+  const path = '/a/check.HTM'
+  files.set(path, largeHtml)
+  const ref = await run('save', { sessionId: 'a', path })
+  const [item] = await run('search')
+  assert.equal(kind(item), 'html')
+  assert.deepEqual(await run('search', { query: '集中验收' }), [item])
+  assert.deepEqual(await run('search', { query: 'unindexed' }), [])
+  await run('autosave', { ...ref, version: 0, state: note })
+  files.set(path, '<title>Changed</title>')
+  assert.equal((await run('update', ref)).archived, true)
+  const copy = (await run('search')).find(row => row.historical)
+  assert.equal(kind(copy), 'html')
+  assert.deepEqual((await run('progress', copy)).state, note)
+  assert.ok(largeHtml.equals(await run('download', copy)))
+})
+
+test('legacy large HTML reopens from stored bytes without refreshing the source or revision', async t => {
+  const ref = { id: 'legacy', revision: 'r1' }
+  const { run, restart } = setup(t, true, filename => {
+    openLibrary(filename, {}).close()
+    const db = new DatabaseSync(filename)
+    db.prepare(`INSERT INTO favorites VALUES('legacy','r1','a','/a/old.html','/a','old.html','html','',?,1,2,0,NULL,?)`)
+      .run(largeHtml.length, largeHtml)
+    db.close()
+  })
+  const [item] = await run('search')
+  assert.equal(kind(item), 'html')
+  assert.equal(item.title, '集中验收')
+  assert.equal(item.updated, 2)
+  assert.deepEqual(await run('search', { query: 'unindexed' }), [])
+  await run('autosave', { ...ref, version: 0, state: note })
+  restart()
+  assert.deepEqual(await run('progress', ref), { version: 1, state: note })
+  assert.ok(largeHtml.equals(await run('download', ref)))
+})
+
+test('large HTML requires valid UTF-8 throughout and no NUL, other text retains the index limit', async t => {
+  const { files, run, restart } = setup(t, true)
+  for (const [path, data] of [['/a/nul.html', Buffer.concat([largeHtml, Buffer.of(0)])],
+    ['/a/bad.htm', Buffer.concat([largeHtml, Buffer.of(0xff)])], ['/a/large.txt', largeHtml]]) {
+    files.set(path, data)
+    const ref = await run('save', { sessionId: 'a', path })
+    await assert.rejects(run('progress', ref), /invalid/)
+  }
+  restart()
+  for (const item of await run('search')) {
+    assert.equal(kind(item), 'binary')
+    assert.equal(item.title, '')
+    await assert.rejects(run('progress', item), /invalid/)
+  }
+})
 
 test('progress uses independent CAS, survives restart and never leaks through tool, search or raw download', async t => {
   const { files, api, run, agent, restart } = setup(t, true)
