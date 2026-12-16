@@ -12,6 +12,10 @@ function setup(t, persist = false, init) {
   const files = new Map()
   const backend = {
     async scopeOf(sessionId) { return { workspaceRoot: '/' + sessionId, sessionId } },
+    async stat(scope, path) {
+      if (!files.has(path)) throw Error('missing')
+      return { absolutePath: path }
+    },
     async readBytes(scope, path) {
       const absolutePath = path.startsWith('/') ? path : scope.workspaceRoot + '/' + path
       if (!files.has(absolutePath)) throw Error('missing')
@@ -38,7 +42,7 @@ function setup(t, persist = false, init) {
   }))
   const agent = async (id, args) => JSON.parse(await tool(db).execute(args, { agent: { id }, signal }))
   t.after(() => db.close())
-  return { files, run, api, agent, restart() { db.close(); db = openLibrary(filename, backend) } }
+  return { files, backend, run, api, agent, restart() { db.close(); db = openLibrary(filename, backend) } }
 }
 
 test('snapshots survive restart, source edits and deletion; Unicode search matches all terms', async t => {
@@ -111,6 +115,56 @@ test('download preserves binary bytes, invalid calls and stale writes fail close
 const empty = { version: 0, state: null }
 const note = { fields: [[0, 'private field'], [1, false], [3, [0, 2]]], storage: [['key', 'private note']] }
 const conflict = { message: 'changed', status: 409 }
+
+test('only the owner can resolve a stored origin, without reading bytes or updating the snapshot', async t => {
+  const { files, backend, run, api, agent, restart } = setup(t, true)
+  const path = '/a/验收 #1.html'
+  files.set(path, '<input>')
+  const ref = await run('save', { sessionId: 'a', path })
+  await run('autosave', { ...ref, version: 0, state: note })
+  restart()
+  files.set(path, 'new version')
+  backend.readBytes = async () => assert.fail('opening the source must not take another snapshot')
+  const request = { ...ref, action: 'origin', file: true, sessionId: 'b', path: '/b/other' }
+  const result = await api(request)
+  assert.equal(result.status, 200)
+  assert.deepEqual(await result.json(), { sessionId: 'a', path })
+  assert.equal((await api({ ...request, file: 'true' })).status, 400)
+  assert.equal((await api({ ...request, revision: 'stale' })).status, 409)
+  await assert.rejects(agent('a', request), /invalid/)
+  await assert.rejects(agent('b', request), conflict)
+  assert.equal('session' in (await run('search'))[0], false)
+  assert.deepEqual(await run('progress', ref), { version: 1, state: note })
+  assert.equal(Buffer.from(await run('download', ref)).toString(), '<input>')
+})
+
+test('a missing file still permits the session, a missing session leaves the favorite available', async t => {
+  const { files, backend, run } = setup(t)
+  const path = '/a/file.html'
+  files.set(path, 'saved')
+  const ref = await run('save', { sessionId: 'a', path })
+  files.clear()
+  await assert.rejects(run('origin', { ...ref, file: true }), /fileUnavailable/)
+  backend.stat = async () => ({ absolutePath: '/b/file.html' })
+  await assert.rejects(run('origin', { ...ref, file: true }), /fileUnavailable/)
+  assert.deepEqual(await run('origin', { ...ref, file: false }), { sessionId: 'a', path })
+  backend.scopeOf = async () => undefined
+  for (const file of [true, false]) await assert.rejects(run('origin', { ...ref, file }), /sessionUnavailable/)
+  assert.equal(Buffer.from(await run('download', ref)).toString(), 'saved')
+})
+
+test('a change during the source check invalidates the jump', async t => {
+  const { files, backend, run } = setup(t)
+  const path = '/a/file.txt'
+  files.set(path, 'old')
+  const ref = await run('save', { sessionId: 'a', path })
+  backend.stat = async () => {
+    files.set(path, 'new')
+    await run('update', ref)
+    return { absolutePath: path }
+  }
+  await assert.rejects(run('origin', { ...ref, file: true }), conflict)
+})
 
 const largeHtml = Buffer.alloc(3.5 * 1024 * 1024, ' ')
 largeHtml.write('<title>集中验收</title><textarea>unindexed</textarea>')
@@ -212,6 +266,7 @@ test('tool update archives filled HTML, keeping an independent editable copy out
   const old = all.find(row => row.historical)
   assert.notEqual(old.id, next.id)
   assert.equal(old.path, path)
+  assert.deepEqual(await run('origin', { ...old, file: true }), { sessionId: 'a', path })
   assert.match(old.name, /^form - \d{4}-\d\d-\d\d .*\.html$/)
   assert.match(old.title, /^Checklist - \d{4}-/)
   assert.equal(Buffer.from(await run('download', old)).toString(), first)

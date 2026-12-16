@@ -6,6 +6,8 @@ import css from './style.css'
 import { exportHtml, htmlPreview } from './html.js'
 import { progressStore } from './progress.js'
 import { StorageSettings } from './storage.jsx'
+import { OriginActions } from './origin-actions.jsx'
+import { openOrigin } from './origin.js'
 
 const ID = 'dsh-favorite-artifacts'
 const changes = new EventTarget()
@@ -155,7 +157,7 @@ function HtmlReader({ text, scripts, record, t, reload }) {
     }
   }, [channel, record])
   return <div className="dfa-html">
-    <div className="dfa-save" role="status">
+    <div className="dfa-save" role={status === 'failed' ? 'alert' : 'status'}>
       {ready === 'timeout' ? <span className="dfa-error">{t('bridgeError')}</span>
         : status === 'failed' ? <span className="dfa-error">{t('unsaved')} · {t(errorKey(record.error))}
           {record.error?.message === 'changed'
@@ -167,7 +169,7 @@ function HtmlReader({ text, scripts, record, t, reload }) {
   </div>
 }
 
-function Preview({ item, t, back, onChange }) {
+function Preview({ item, t, back, onChange, navigate, show }) {
   const [attempt, retry] = useState(0)
   const [locked, lock] = useState(false)
   const [loadError, setLoadError] = useState('')
@@ -185,6 +187,8 @@ function Preview({ item, t, back, onChange }) {
   const [busy, setBusy] = useState(false)
   const [url, setUrl] = useState('')
   const root = useRef(null)
+  const pendingOrigin = useRef(null)
+  useLayoutEffect(() => () => pendingOrigin.current?.abort(), [])
   const type = kind(item)
   useEffect(() => {
     const ctrl = new AbortController()
@@ -223,6 +227,34 @@ function Preview({ item, t, back, onChange }) {
     try { download(await exportBytes(item, data), item.name) }
     catch (e) { fail(errorKey(e)) } finally { setBusy(false) }
   }
+  async function visit(action) {
+    fail('')
+    if (action === 'copy') {
+      try { await navigator.clipboard.writeText(item.path); show(t('copiedPath')) }
+      catch { fail('copyPathFailed') }
+      return
+    }
+    if (pendingOrigin.current) return
+    const ctrl = new AbortController()
+    pendingOrigin.current = ctrl
+    setBusy(true); lock(true)
+    try {
+      await progress.settle(item)
+      ctrl.signal.throwIfAborted()
+      const file = action === 'file'
+      const target = await call('origin', { ...refOf(item), file }, ctrl.signal)
+      ctrl.signal.throwIfAborted()
+      await navigate(target, file)
+    } catch (e) {
+      // The reader is gone if the file tab failed after a successful session switch.
+      if (e.message === 'previewUnavailable') window.alert(t('previewUnavailable'))
+      // The mounted reader already reports save failures and clears them on retry.
+      else if (!ctrl.signal.aborted && !(record?.notify && record.error === e)) fail(errorKey(e))
+    } finally {
+      pendingOrigin.current = null
+      lock(false); setBusy(false)
+    }
+  }
   async function change(action) {
     if (action === 'remove' && !window.confirm(t('confirmRemove'))) return
     setBusy(true); fail(''); lock(true)
@@ -235,15 +267,17 @@ function Preview({ item, t, back, onChange }) {
     } catch (e) { lock(false); fail(errorKey(e)) } finally { setBusy(false) }
   }
   return <section className="dfa-reader" ref={root}>
-    <header inert={locked}>
+    <header inert={locked ? '' : undefined}>
       <div className="dfa-actions">
         <button className="dfa-back" onClick={back}><Icon name="back"/>{t('back')}</button>
         <strong title={item.path}>{item.name}</strong>
+        <OriginActions busy={busy} t={t} open={visit}/>
         {!item.historical && <button disabled={busy || (!data && type !== 'binary')} onClick={() => change('update')}><Icon name="reload"/>{t('update')}</button>}
         <button disabled={busy || (!data && type !== 'binary')} onClick={saveFile}><Icon name="down"/>{t('export')}</button>
         <button className="dfa-gold" aria-label={t('remove')} title={t('remove')} disabled={busy} onClick={() => change('remove')}><Icon filled/></button>
       </div>
       <div className="dfa-path" title={item.path}>{item.path}</div>
+      {!!item.historical && <div className="dfa-origin-message">{t('historyOrigin')}</div>}
       <div className="dfa-actions dfa-meta">
         <span>{t(item.historical ? 'history' : 'snapshot')} · {when(item.updated)} · {size(item.size)}{['markdown','html'].includes(type) && !source && ' · ' + t('singleFile')}</span>
         {type === 'html' && !source && /<script\b|\son[a-z]+\s*=/i.test(text) && <button aria-pressed={scripts} onClick={() => { if (scripts || window.confirm(t('trust'))) setScripts(!scripts) }}>{t(scripts ? 'stop' : 'scripts')}</button>}
@@ -252,9 +286,11 @@ function Preview({ item, t, back, onChange }) {
           <button aria-pressed={source} onClick={() => { setSource(true); setScripts(false) }}>{t('source')}</button>
         </div>}
       </div>
-      {error && <div className="dfa-error" role="alert">{t(error)}</div>}
+      {error && <div className="dfa-error" role="alert">{t(error)}
+        {error === 'fileUnavailable' && <button onClick={() => visit('session')}>{t('openSession')}</button>}
+      </div>}
     </header>
-    <div className="dfa-content" inert={locked}>
+    <div className="dfa-content" inert={locked ? '' : undefined}>
       {type === 'binary' ? <p>{t('binary')}</p>
         : loadError ? <p role="alert">{t(loadError)} <button onClick={() => { retry(n => n+1); notify() }}>{t('retry')}</button></p>
         : !data ? <p>{t('loading')}</p>
@@ -269,7 +305,7 @@ function Preview({ item, t, back, onChange }) {
   </section>
 }
 
-function Library({ t }) {
+function Library({ t, navigate }) {
   const version = useVersion()
   const [query, setQuery] = useState('')
   const [items, setItems] = useState([])
@@ -362,13 +398,15 @@ function Library({ t }) {
         </div>
         <footer><button disabled={loading || zipping || !rows.length} onClick={exportZip}><Icon name="down"/>{t(zipping ? 'running' : 'zip')} ({zipping || rows.length})</button></footer>
       </section>
-      {active ? <Preview key={active.revision} item={active} t={t} onChange={changed} back={() => read(false)}/> : <div className="dfa-placeholder"><Icon size={46}/></div>}
+      {active ? <Preview key={active.revision} item={active} t={t} onChange={changed} back={() => read(false)} navigate={navigate} show={show}/> : <div className="dfa-placeholder"><Icon size={46}/></div>}
     </div>
   </div>
 }
 
 export const inject = ['slots', 'locale']
 export function apply(ctx) {
+  const lifetime = new AbortController()
+  const navigate = (target, file) => openOrigin(ctx, target, file, lifetime.signal)
   ctx.effect(() => {
     function leave(event) {
       if (!progress.hasPending()) return
@@ -379,6 +417,7 @@ export function apply(ctx) {
     window.addEventListener('beforeunload', leave)
     window.addEventListener('pagehide', progress.drain)
     return () => {
+      lifetime.abort()
       window.removeEventListener('beforeunload', leave)
       window.removeEventListener('pagehide', progress.drain)
       progress.drain()
@@ -390,7 +429,7 @@ export function apply(ctx) {
   const seat = (name, options, component) => ctx.slots.inject(name, () => ctx.slots.register({ name, locale: ID, ...options }, component))
   seat('plugins.bundle.config', { key: ID }, ({ view, t }) => view === 'page' &&
     <StorageSettings t={t} call={call} pending={progress.hasPending} notify={notify} errorKey={errorKey}/>)
-  seat('main', { key: ID }, Library)
+  seat('main', { key: ID }, props => <Library {...props} navigate={navigate}/>)
   seat('sidebar.panellist', { id: ID, order: 30, label: () => t('title') }, ({ size, active }) => <Icon size={size} filled={active}/>)
   seat('sidebar.right.tab.document.actions', { id: ID, order: -10 }, props => <Star key={props.absolutePath} {...props}/>)
 }

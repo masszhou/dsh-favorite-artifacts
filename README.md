@@ -13,6 +13,16 @@ Moving, editing or deleting the original does not change the snapshot.
 5. **Export** downloads one file. **Export results as ZIP** downloads every filtered result with duplicate names numbered. Both include saved form values and document storage. Untouched files keep their exact bytes. Treat filled exports as private.
 6. **Update** checks the original file. Unchanged or inaccessible files leave your favorite intact. If the file changed, a filled snapshot becomes a separate timestamped copy and the new version starts clean. Without saved input the current snapshot is replaced. Historical copies remain editable but do not follow the source. Click a filled star to delete just that favorite and its saved input.
 
+## Return to the source
+
+Choose **Open original** to return to the session where you starred the file and reveal its current version in the DSH right sidebar. The adjacent arrow also lets you visit just the conversation or copy the original path on the DSH host. This works for existing favorites and saved copies without reimporting them.
+
+The plugin saves pending input in the active reader before navigating. If saving fails, the reader stays open. Opening the original leaves the snapshot and its saved input in the library. It does not write those values into the source file. Use **Update** only when you want to refresh the snapshot.
+
+If the file moved or was deleted, you can still visit the session. Restore an archived session in DSH before opening it. If the session is gone, the snapshot and its path remain available.
+
+No related files are copied. The original opens with DSH's own preview capabilities. Its interactive HTML viewer can load directly linked relative stylesheets and classic scripts. Some resources, including relative images, can still be missing.
+
 ## HTML notes
 
 - Supports static input fields, checkboxes, radio buttons, text areas, selects and plain text in contenteditable regions. Password, file and hidden inputs are excluded from form capture. Form changes are compared with the document defaults. The plugin does not preserve arbitrary JS state, dynamically created controls, rich text formatting or remote data.

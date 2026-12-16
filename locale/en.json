@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Favorite artifacts",
-    "description": "Star files, search across workspaces and export. HTML entries autosave your input and keep filled copies on update. Single and ZIP exports include saved input."
+    "description": "Save, search and export snapshots across workspaces. Reopen the current file in its source session. HTML snapshots autosave input and preserve filled copies on update."
   },
   "ui": {
     "title": "Favorite artifacts",
@@ -77,6 +77,19 @@
     "noEditor": "This DSH profile does not allow configuration changes.",
     "locationOffline": "Database unavailable. Check the directory or mount and refresh.",
     "copyFailed": "Could not copy or verify the library. Check the path, permissions, free space and hard link support.",
-    "configFailed": "Could not save settings. The original database was kept. The destination may contain a copy. Refresh to verify the active path."
+    "configFailed": "Could not save settings. The original database was kept. The destination may contain a copy. Refresh to verify the active path.",
+    "openOrigin": "Open original",
+    "originOptions": "Source options",
+    "openOriginal": "Open current file in source session",
+    "openSession": "Go to source session",
+    "copyPath": "Copy original path",
+    "copiedPath": "Original path copied",
+    "copyPathFailed": "Could not copy. Select the path above to copy it manually.",
+    "historyOrigin": "Opening the original shows the file as it is now. It may differ from this saved copy.",
+    "sessionUnavailable": "The source session is no longer available. Your snapshot is still here.",
+    "sessionArchived": "Restore the archived session in DSH before opening it.",
+    "fileUnavailable": "The original file was moved, deleted or cannot be read.",
+    "navigationUnavailable": "This DSH client cannot open the source. Try copying the path.",
+    "previewUnavailable": "The session opened, but its file preview could not open. Your favorite is unchanged."
   }
 }

@@ -81,3 +81,14 @@
 .dfa-html { height: 100%; display: flex; flex-direction: column }
 .dfa-html iframe { flex: 1; min-height: 0 }
 .dfa-save { display: flex; align-items: center; justify-content: flex-end; color: var(--muted); font-size: 12px; padding: 4px 16px; border-bottom: 1px solid var(--line) }
+.dfa-origin { position: relative; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px }
+.dfa-origin > button { padding: 3px 7px }
+.dfa-origin > button + button { border-left: 1px solid var(--line); border-radius: 0 6px 6px 0 }
+.dfa-origin > button[aria-expanded=true] { background: var(--hover) }
+.dfa-origin-options { position: absolute; top: calc(100% + 5px); right: 0; z-index: 2; display: grid; width: max-content; padding: 4px; background: var(--dsw-alias-bg-overlay, white); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 6px 24px #0002 }
+.dfa-origin-options button { justify-content: flex-start; padding: 6px 10px }
+.dfa-origin-message { font-size: 12px; color: var(--muted) }
+@container favorites (max-width: 560px) {
+  .dfa-origin-options { left: 0; right: auto }
+  .dfa-reader .dfa-actions strong { flex-basis: calc(100% - 130px) }
+}

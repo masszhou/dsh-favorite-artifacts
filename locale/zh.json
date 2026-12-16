@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "产物收藏",
-    "description": "在预览栏收藏文件，跨工作区搜索和导出。HTML 自动保存填写内容，更新时保留已填写的旧版。单份和 ZIP 导出均包含填写内容。"
+    "description": "跨工作区收藏、搜索和导出文件快照。一键返回来源会话并打开原文件。HTML 自动保存填写内容，更新时保留已填写的旧版。"
   },
   "ui": {
     "title": "产物收藏",
@@ -77,6 +77,19 @@
     "noEditor": "当前 DSH 配置不可修改。",
     "locationOffline": "当前数据库不可用。请检查目录或挂载后刷新。",
     "copyFailed": "无法复制或校验收藏库。请检查路径、目录权限、磁盘空间和硬链接支持。",
-    "configFailed": "未能保存配置。原数据库已保留，目标目录可能已有副本。请刷新核对当前位置。"
+    "configFailed": "未能保存配置。原数据库已保留，目标目录可能已有副本。请刷新核对当前位置。",
+    "openOrigin": "打开来源",
+    "originOptions": "来源选项",
+    "openOriginal": "在来源会话打开原文件",
+    "openSession": "跳转到来源会话",
+    "copyPath": "复制原始路径",
+    "copiedPath": "已复制原始路径",
+    "copyPathFailed": "复制失败，请手动选取上方路径。",
+    "historyOrigin": "打开来源将显示原文件的当前内容，可能与这份历史副本不同。",
+    "sessionUnavailable": "来源会话已不存在或无法访问。收藏快照仍然保留。",
+    "sessionArchived": "来源会话已归档，请先在 DSH 中恢复该会话。",
+    "fileUnavailable": "原文件已移动、删除或无法访问。",
+    "navigationUnavailable": "当前 DSH 客户端无法打开来源，可尝试复制原始路径。",
+    "previewUnavailable": "已打开来源会话，但无法打开文件预览。收藏快照未改变。"
   }
 }
