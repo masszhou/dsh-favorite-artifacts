@@ -1,13 +1,13 @@
 {
   "name": "dsh-favorite-artifacts",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Star file snapshots in DeepSeek Harness, then search, preview and export them across workspaces.",
   "license": "MIT",
   "repository": "github:masszhou/dsh-favorite-artifacts",
   "type": "module",
   "engines": {
     "node": ">=22.13",
-    "dsh": "^0.2.3-alpha.2"
+    "dsh": "^0.2.3-alpha.2 || =0.3.0-rc.4"
   },
   "exports": {
     ".": "./index.js",

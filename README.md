@@ -49,7 +49,11 @@ The owner-only action copies the current database, including every saved input a
 
 ## Installation
 
-Use the Web edition of DeepSeek Harness (tested registration on `0.2.3-alpha.2`) with Node.js 22.13 or later and built-in SQLite. Clone this repository, then use **Plugins > Add plugin** to install the absolute path to the checkout. The client is prebuilt and there are no runtime npm dependencies. Keep the directory in place while the plugin is installed by local link.
+Version 0.4.1 adds DSH Web `0.3.0-rc.4` (React 19) and retains the `0.2.3-alpha.2` line (React 18). Use a Node.js version supported by your host with built-in SQLite.
+
+In **Plugins → Discover**, add `git+https://github.com/masszhou/dsh-plugin-index.git`, refresh and choose **Favorite artifacts**. Choose **Update** for a pinned Git installation of 0.4.0. Keep the existing storage directory and profile to reuse snapshots and saved HTML inputs.
+
+For development, clone this repository, then use **Plugins > Add plugin** to install the absolute path to the checkout. The client is prebuilt and there are no runtime npm dependencies. Keep the directory in place while the plugin is installed by local link.
 
 ```sh
 git clone https://github.com/masszhou/dsh-favorite-artifacts.git

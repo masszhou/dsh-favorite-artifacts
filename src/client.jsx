@@ -172,6 +172,7 @@ function HtmlReader({ text, scripts, record, t, reload }) {
 function Preview({ item, t, back, onChange, navigate, show }) {
   const [attempt, retry] = useState(0)
   const [locked, lock] = useState(false)
+  const inert = locked ? (React.version.startsWith('18.') ? '' : true) : undefined
   const [loadError, setLoadError] = useState('')
   const [theme, setTheme] = useState(0)
   useEffect(() => {
@@ -267,7 +268,7 @@ function Preview({ item, t, back, onChange, navigate, show }) {
     } catch (e) { lock(false); fail(errorKey(e)) } finally { setBusy(false) }
   }
   return <section className="dfa-reader" ref={root}>
-    <header inert={locked ? '' : undefined}>
+    <header inert={inert}>
       <div className="dfa-actions">
         <button className="dfa-back" onClick={back}><Icon name="back"/>{t('back')}</button>
         <strong title={item.path}>{item.name}</strong>
@@ -290,7 +291,7 @@ function Preview({ item, t, back, onChange, navigate, show }) {
         {error === 'fileUnavailable' && <button onClick={() => visit('session')}>{t('openSession')}</button>}
       </div>}
     </header>
-    <div className="dfa-content" inert={locked ? '' : undefined}>
+    <div className="dfa-content" inert={inert}>
       {type === 'binary' ? <p>{t('binary')}</p>
         : loadError ? <p role="alert">{t(loadError)} <button onClick={() => { retry(n => n+1); notify() }}>{t('retry')}</button></p>
         : !data ? <p>{t('loading')}</p>
